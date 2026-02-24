@@ -90,35 +90,50 @@ STOP
 
 const client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
 
+let espOnline = false; // ESP অনলাইনে আছে কি না ট্র্যাক করার জন্য
+
 client.on("connect", () => {
 
+  espOnline = true;
   document.getElementById("esp").style.background = "lime";
 
   client.subscribe("naim01/input1");
   client.subscribe("naim01/input2");
   client.subscribe("naim01/input3");
   client.subscribe("naim01/status");
-
 });
 
 client.on("close", () => {
+  espOnline = false;
   document.getElementById("esp").style.background = "red";
+  // ESP অফলাইনে গেলে সেন্সরকে "CARRENT নাই" দেখানো
+  for (let i=1;i<=3;i++){
+    const el = document.getElementById("in"+i);
+    el.className = "indicator wait";
+    el.innerHTML = "কারেন্ট নেই";
+  }
 });
 
 client.on("message", (topic, message) => {
-
   const msg = message.toString();
 
   /* ESP STATUS */
   if (topic === "naim01/status") {
-
+    espOnline = (msg === "ONLINE");
     document.getElementById("esp").style.background =
-      msg === "ONLINE" ? "lime" : "red";
+      espOnline ? "lime" : "red";
+
+    if(!espOnline){
+      for (let i=1;i<=3;i++){
+        const el = document.getElementById("in"+i);
+        el.className = "indicator wait";
+        el.innerHTML = "কারেন্ট নেই";
+      }
+    }
   }
 
-  /* INPUT STATUS */
-  if (topic.startsWith("naim01/input")) {
-
+  /* INPUT STATUS - শুধু ESP অনলাইনে থাকলে আপডেট হবে */
+  if (espOnline && topic.startsWith("naim01/input")) {
     const num = topic.slice(-1);
     const el = document.getElementById("in" + num);
 
@@ -155,7 +170,6 @@ client.on("message", (topic, message) => {
       }
     }
   }
-
 });
 
 /* SEND COMMAND */
